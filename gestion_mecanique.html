@@ -1,0 +1,1333 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1a237e">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>Gestion Mécanique - نظام القطع الميكانيكية</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        :root {
+            --primary: #1a237e; --primary-light: #3949ab; --accent: #ff6f00;
+            --success: #2e7d32; --warning: #f9a825; --danger: #c62828;
+            --info: #0277bd; --bg: #f5f6fa; --card: #ffffff;
+            --text: #2c3e50; --text-light: #7f8c8d;
+            --shadow: 0 4px 20px rgba(0,0,0,0.08); --radius: 16px;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: var(--bg); color: var(--text); line-height: 1.6;
+            overflow-x: hidden; padding-bottom: 80px;
+        }
+        .app-header {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+            color: white; padding: 20px; position: sticky; top: 0; z-index: 1000;
+            box-shadow: 0 4px 15px rgba(26,35,126,0.3);
+        }
+        .app-header h1 { font-size: 1.3rem; font-weight: 700; }
+        .app-header .subtitle { font-size: 0.85rem; opacity: 0.9; margin-top: 4px; }
+        .lang-switch {
+            position: absolute; left: 15px; top: 50%; transform: translateY(-50%);
+            background: rgba(255,255,255,0.2); border: none; color: white;
+            padding: 6px 12px; border-radius: 20px; font-size: 0.8rem; cursor: pointer;
+        }
+        .container { padding: 15px; max-width: 800px; margin: 0 auto; }
+        .stats-grid {
+            display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 20px;
+        }
+        .stat-card {
+            background: var(--card); border-radius: var(--radius); padding: 16px;
+            box-shadow: var(--shadow); text-align: center; position: relative; overflow: hidden;
+        }
+        .stat-card::before {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px;
+        }
+        .stat-card.received::before { background: var(--info); }
+        .stat-card.studying::before { background: var(--warning); }
+        .stat-card.working::before { background: var(--primary-light); }
+        .stat-card.ready::before { background: var(--success); }
+        .stat-value { font-size: 1.8rem; font-weight: 800; color: var(--primary); }
+        .stat-label { font-size: 0.8rem; color: var(--text-light); margin-top: 4px; }
+        .action-bar {
+            display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap;
+        }
+        .btn {
+            flex: 1; min-width: 140px; padding: 14px 20px; border: none; border-radius: var(--radius);
+            font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: all 0.3s;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-info { background: var(--info); color: white; }
+        .btn-success { background: var(--success); color: white; }
+        .btn-warning { background: var(--warning); color: #333; }
+        .btn-accent { background: var(--accent); color: white; }
+        .btn-outline { background: white; border: 2px solid var(--primary); color: var(--primary); }
+        .btn:active { transform: scale(0.96); }
+        .filter-bar {
+            display: flex; gap: 8px; margin-bottom: 15px; overflow-x: auto; padding-bottom: 5px;
+        }
+        .filter-chip {
+            padding: 8px 16px; border-radius: 20px; border: none; background: white;
+            font-size: 0.85rem; cursor: pointer; white-space: nowrap; box-shadow: var(--shadow);
+            transition: all 0.2s;
+        }
+        .filter-chip.active { background: var(--primary); color: white; }
+        .pieces-list { display: flex; flex-direction: column; gap: 12px; }
+        .piece-card {
+            background: var(--card); border-radius: var(--radius); padding: 16px;
+            box-shadow: var(--shadow); position: relative; overflow: hidden;
+            animation: slideIn 0.3s ease;
+        }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .piece-card::before {
+            content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 5px;
+        }
+        .piece-card.status-received::before { background: var(--info); }
+        .piece-card.status-studying::before { background: var(--warning); }
+        .piece-card.status-priced::before { background: #7b1fa2; }
+        .piece-card.status-working::before { background: var(--primary-light); }
+        .piece-card.status-ready::before { background: var(--success); }
+        .piece-card.status-delivered::before { background: var(--text-light); }
+        .piece-header {
+            display: flex; justify-content: space-between; align-items: start; margin-bottom: 10px;
+        }
+        .piece-title { font-weight: 700; font-size: 1.05rem; }
+        .piece-status {
+            padding: 4px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: 600;
+        }
+        .status-received .piece-status { background: #e3f2fd; color: var(--info); }
+        .status-studying .piece-status { background: #fff3e0; color: #e65100; }
+        .status-priced .piece-status { background: #f3e5f5; color: #7b1fa2; }
+        .status-working .piece-status { background: #e8eaf6; color: var(--primary); }
+        .status-ready .piece-status { background: #e8f5e9; color: var(--success); }
+        .status-delivered .piece-status { background: #eceff1; color: var(--text-light); }
+        .piece-details { font-size: 0.9rem; color: var(--text-light); }
+        .piece-details div { margin: 4px 0; display: flex; align-items: center; gap: 6px; }
+        .piece-amount {
+            font-size: 1.3rem; font-weight: 800; color: var(--accent); margin-top: 8px;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .piece-amount.no-price {
+            color: var(--danger); font-size: 1rem;
+        }
+        .piece-images { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+        .piece-img {
+            width: 70px; height: 70px; border-radius: 10px; object-fit: cover;
+            border: 2px solid #e0e0e0; cursor: pointer;
+        }
+        .piece-img.exit { border-color: var(--success); }
+        .piece-actions {
+            display: flex; gap: 8px; margin-top: 12px; padding-top: 12px;
+            border-top: 1px solid #f0f0f0; flex-wrap: wrap;
+        }
+        .btn-small {
+            padding: 8px 14px; border-radius: 10px; border: none; font-size: 0.8rem;
+            font-weight: 600; cursor: pointer; flex: 1; min-width: 80px;
+        }
+        .study-box {
+            background: #f5f5f5; border-radius: 10px; padding: 12px; margin-top: 10px;
+            border-right: 3px solid var(--warning);
+        }
+        .study-box .study-title {
+            font-weight: 700; font-size: 0.9rem; color: var(--warning); margin-bottom: 6px;
+        }
+        .study-box .study-content {
+            font-size: 0.85rem; color: var(--text); line-height: 1.5;
+        }
+        .modal-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+            display: none; align-items: center; justify-content: center;
+            z-index: 2000; padding: 20px;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal {
+            background: var(--card); border-radius: var(--radius); width: 100%;
+            max-width: 500px; max-height: 90vh; overflow-y: auto; animation: modalIn 0.3s ease;
+        }
+        @keyframes modalIn {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .modal-header {
+            padding: 20px; border-bottom: 1px solid #f0f0f0;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .modal-title { font-size: 1.2rem; font-weight: 700; }
+        .modal-close {
+            background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-light);
+        }
+        .modal-body { padding: 20px; }
+        .form-group { margin-bottom: 16px; }
+        .form-label {
+            display: block; font-size: 0.9rem; font-weight: 600; margin-bottom: 6px; color: var(--text);
+        }
+        .form-input, .form-select, .form-textarea {
+            width: 100%; padding: 12px 16px; border: 2px solid #e0e0e0;
+            border-radius: 12px; font-size: 1rem; font-family: inherit;
+            transition: border-color 0.2s;
+        }
+        .form-input:focus, .form-select:focus, .form-textarea:focus {
+            outline: none; border-color: var(--primary);
+        }
+        .form-textarea { min-height: 80px; resize: vertical; }
+        .photo-section {
+            border: 2px dashed #ccc; border-radius: 12px; padding: 20px;
+            text-align: center; margin-bottom: 16px; cursor: pointer;
+            transition: all 0.2s;
+        }
+        .photo-section:active { background: #f5f5f5; }
+        .photo-preview {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px;
+        }
+        .photo-preview img {
+            width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px;
+        }
+        .hidden { display: none !important; }
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; right: 0;
+            background: var(--card); box-shadow: 0 -4px 20px rgba(0,0,0,0.1);
+            display: flex; justify-content: space-around; padding: 10px 0;
+            z-index: 1000;
+        }
+        .nav-item {
+            flex: 1; text-align: center; padding: 8px; cursor: pointer;
+            color: var(--text-light); font-size: 0.75rem; transition: all 0.2s;
+            border: none; background: none;
+        }
+        .nav-item.active { color: var(--primary); }
+        .nav-item .icon { font-size: 1.4rem; display: block; margin-bottom: 2px; }
+        .chart-container {
+            background: var(--card); border-radius: var(--radius); padding: 20px;
+            margin-bottom: 15px; box-shadow: var(--shadow);
+        }
+        .chart-title { font-weight: 700; margin-bottom: 15px; font-size: 1rem; }
+        .bar-chart { display: flex; flex-direction: column; gap: 10px; }
+        .bar-item { display: flex; align-items: center; gap: 10px; }
+        .bar-label { width: 100px; font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .bar-track { flex: 1; height: 24px; background: #f0f0f0; border-radius: 12px; overflow: hidden; }
+        .bar-fill { height: 100%; border-radius: 12px; display: flex; align-items: center; justify-content: end; padding-right: 8px; color: white; font-size: 0.75rem; font-weight: 600; transition: width 0.5s ease; }
+        .client-card {
+            background: var(--card); border-radius: var(--radius); padding: 16px;
+            margin-bottom: 12px; box-shadow: var(--shadow); display: flex;
+            justify-content: space-between; align-items: center;
+        }
+        .client-info h3 { font-size: 1rem; margin-bottom: 4px; }
+        .client-info p { font-size: 0.85rem; color: var(--text-light); }
+        .client-stats { text-align: center; }
+        .client-stats .number { font-size: 1.3rem; font-weight: 800; color: var(--primary); }
+        .client-stats .label { font-size: 0.75rem; color: var(--text-light); }
+        .alert-banner {
+            background: linear-gradient(90deg, #ff6f00, #ff9800);
+            color: white; padding: 12px 20px; border-radius: var(--radius);
+            margin-bottom: 15px; display: flex; align-items: center; gap: 10px;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.85; }
+        }
+        .search-box {
+            width: 100%; padding: 12px 16px; border: 2px solid #e0e0e0;
+            border-radius: 12px; font-size: 1rem; margin-bottom: 15px;
+        }
+        .search-box:focus { outline: none; border-color: var(--primary); }
+        .empty-state {
+            text-align: center; padding: 40px 20px; color: var(--text-light);
+        }
+        .empty-state .icon { font-size: 3rem; margin-bottom: 10px; }
+        .data-actions {
+            display: flex; gap: 10px; margin-bottom: 20px;
+        }
+        .workflow-steps {
+            display: flex; align-items: center; gap: 4px; margin-top: 8px;
+            font-size: 0.75rem; flex-wrap: wrap;
+        }
+        .workflow-step {
+            padding: 2px 8px; border-radius: 6px; background: #f5f5f5; color: #999;
+        }
+        .workflow-step.done { background: #e8f5e9; color: var(--success); }
+        .workflow-step.current { background: var(--primary); color: white; }
+        .workflow-arrow { color: #ccc; }
+
+        /* Notification */
+        .notification {
+            position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+            padding: 16px 24px; border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.2); z-index: 9999;
+            font-weight: 600; animation: slideDown 0.3s ease;
+            max-width: 90%; text-align: center;
+        }
+        .notification.success { background: var(--success); color: white; }
+        .notification.error { background: var(--danger); color: white; }
+        .notification.info { background: var(--primary); color: white; }
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateX(-50%) translateY(-20px); }
+            to { opacity: 1; transform: translateX(-50%) translateY(0); }
+        }
+        @keyframes slideUp {
+            from { opacity: 1; transform: translateX(-50%) translateY(0); }
+            to { opacity: 0; transform: translateX(-50%) translateY(-20px); }
+        }
+
+        @media print {
+            .app-header, .bottom-nav, .piece-actions, .btn, .filter-bar, .action-bar, .data-actions {
+                display: none !important;
+            }
+            body { background: white; }
+            .piece-card { break-inside: avoid; box-shadow: none; border: 1px solid #ddd; }
+        }
+        [dir="ltr"] .piece-card::before { left: 0; right: auto; }
+        [dir="ltr"] .lang-switch { right: 15px; left: auto; }
+        [dir="ltr"] .bar-label { text-align: right; }
+        [dir="ltr"] .study-box { border-right: none; border-left: 3px solid var(--warning); }
+    </style>
+</head>
+<body>
+    <header class="app-header">
+        <button class="lang-switch" onclick="toggleLang()">FR / ع</button>
+        <h1 id="appTitle">نظام إدارة القطع الميكانيكية</h1>
+        <div class="subtitle" id="appSubtitle">Gestion des Pièces Mécaniques</div>
+    </header>
+
+    <main class="container">
+        <div id="page-dashboard" class="page">
+            <div class="stats-grid">
+                <div class="stat-card received">
+                    <div class="stat-value" id="statReceived">0</div>
+                    <div class="stat-label" id="lblReceived">تم الاستلام</div>
+                </div>
+                <div class="stat-card studying">
+                    <div class="stat-value" id="statStudying">0</div>
+                    <div class="stat-label" id="lblStudying">قيد الدراسة</div>
+                </div>
+                <div class="stat-card working">
+                    <div class="stat-value" id="statWorking">0</div>
+                    <div class="stat-label" id="lblWorking">قيد العمل</div>
+                </div>
+                <div class="stat-card ready">
+                    <div class="stat-value" id="statReady">0</div>
+                    <div class="stat-label" id="lblReady">جاهزة للتسليم</div>
+                </div>
+            </div>
+
+            <div id="alertsContainer"></div>
+
+            <div class="action-bar">
+                <button class="btn btn-info" onclick="openEntryModal()">
+                    <span>📥</span> <span id="btnEntry">استلام قطعة</span>
+                </button>
+                <button class="btn btn-warning" onclick="openStudyModal()">
+                    <span>🔬</span> <span id="btnStudy">دراسة / تقييم</span>
+                </button>
+            </div>
+
+            <div class="data-actions">
+                <button class="btn btn-outline" onclick="exportData()">
+                    <span>💾</span> <span id="btnExport">حفظ النسخة</span>
+                </button>
+                <button class="btn btn-outline" onclick="document.getElementById('importFile').click()">
+                    <span>📂</span> <span id="btnImport">استرجاع النسخة</span>
+                </button>
+                <input type="file" id="importFile" class="hidden" accept=".json" onchange="importData(this)">
+            </div>
+
+            <div class="filter-bar">
+                <button class="filter-chip active" onclick="filterStatus('all')" id="filterAll">الكل</button>
+                <button class="filter-chip" onclick="filterStatus('received')" id="filterReceived">تم الاستلام</button>
+                <button class="filter-chip" onclick="filterStatus('studying')" id="filterStudying">قيد الدراسة</button>
+                <button class="filter-chip" onclick="filterStatus('priced')" id="filterPriced">تم التقييم</button>
+                <button class="filter-chip" onclick="filterStatus('working')" id="filterWorking">قيد العمل</button>
+                <button class="filter-chip" onclick="filterStatus('ready')" id="filterReady">جاهزة</button>
+                <button class="filter-chip" onclick="filterStatus('delivered')" id="filterDelivered">تم التسليم</button>
+            </div>
+
+            <input type="text" class="search-box" id="searchBox" placeholder="🔍 بحث باسم العميل أو نوع القطعة..." oninput="searchPieces()">
+
+            <div class="pieces-list" id="piecesList">
+                <div class="empty-state">
+                    <div class="icon">📭</div>
+                    <div id="emptyMsg">لا توجد قطع مسجلة</div>
+                </div>
+            </div>
+        </div>
+
+        <div id="page-clients" class="page hidden">
+            <div class="chart-container">
+                <div class="chart-title" id="titleTopClients">أكثر العملاء طلباً</div>
+                <div class="bar-chart" id="topClientsChart"></div>
+            </div>
+            <div id="clientsList"></div>
+        </div>
+
+        <div id="page-stats" class="page hidden">
+            <div class="chart-container">
+                <div class="chart-title" id="titleRevenue">الإيرادات حسب الحالة</div>
+                <div class="bar-chart" id="revenueChart"></div>
+            </div>
+            <div class="chart-container">
+                <div class="chart-title" id="titleMonthly">القطع الشهرية</div>
+                <div class="bar-chart" id="monthlyChart"></div>
+            </div>
+            <div class="chart-container">
+                <div class="chart-title" id="titlePieces">أكثر القطع ربحاً</div>
+                <div class="bar-chart" id="topPiecesChart"></div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Entry Modal -->
+    <div class="modal-overlay" id="entryModal">
+        <div class="modal">
+            <div class="modal-header">
+                <div class="modal-title" id="entryModalTitle">📥 استلام قطعة جديدة</div>
+                <button class="modal-close" onclick="closeModal('entryModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="entryForm" onsubmit="saveEntry(event)">
+                    <div class="form-group">
+                        <label class="form-label" id="lblClientName">اسم العميل *</label>
+                        <input type="text" class="form-input" id="entryClientName" required list="clientsList">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" id="lblClientPhone">رقم الهاتف *</label>
+                        <input type="tel" class="form-input" id="entryClientPhone" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" id="lblPieceType">نوع القطعة / الوصف *</label>
+                        <input type="text" class="form-input" id="entryPieceType" required placeholder="مثال: عمود كرانك - سيارة بيجو 206">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" id="lblNotes">ملاحظات الاستلام</label>
+                        <textarea class="form-textarea" id="entryNotes" placeholder="حالة القطعة عند الاستلام، العطل الظاهر..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" id="lblEntryPhotos">صور استلام القطعة</label>
+                        <div class="photo-section" onclick="document.getElementById('entryPhotoInput').click()">
+                            <div>📷 اضغط لإضافة صور</div>
+                            <div style="font-size: 0.8rem; color: #999; margin-top: 5px;">صور القطعة قبل العمل</div>
+                        </div>
+                        <input type="file" id="entryPhotoInput" class="hidden" accept="image/*" multiple capture="environment" onchange="previewPhotos(this, 'entryPreview')">
+                        <div class="photo-preview" id="entryPreview"></div>
+                    </div>
+                    <button type="submit" class="btn btn-info" style="width: 100%; margin-top: 10px;" id="btnSaveEntry">
+                        📥 تسجيل الاستلام
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Study/Price Modal -->
+    <div class="modal-overlay" id="studyModal">
+        <div class="modal">
+            <div class="modal-header">
+                <div class="modal-title" id="studyModalTitle">🔬 دراسة وتقييم القطعة</div>
+                <button class="modal-close" onclick="closeModal('studyModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="studyForm" onsubmit="saveStudy(event)">
+                    <div class="form-group">
+                        <label class="form-label" id="lblSelectPiece">اختر القطعة للدراسة *</label>
+                        <select class="form-select" id="studyPieceSelect" required onchange="loadPieceForStudy()">
+                            <option value="">-- اختر قطعة --</option>
+                        </select>
+                    </div>
+
+                    <div id="studyPieceInfo" class="hidden" style="background: #f5f5f5; padding: 12px; border-radius: 10px; margin-bottom: 16px;">
+                        <div style="font-weight: 700;" id="studyInfoName"></div>
+                        <div style="font-size: 0.85rem; color: #666;" id="studyInfoClient"></div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" id="lblStudyReport">تقرير الدراسة الفنية *</label>
+                        <textarea class="form-textarea" id="studyReport" required 
+                            placeholder="العطل المكتشف - العمل المطلوب - الأجزاء اللازمة - المدة المتوقعة..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" id="lblStudyPrice">المبلغ المقترح (دج) *</label>
+                        <input type="number" class="form-input" id="studyPrice" required min="0" step="100" placeholder="0">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" id="lblStudyPhotos">صور أثناء الدراسة (اختياري)</label>
+                        <div class="photo-section" onclick="document.getElementById('studyPhotoInput').click()">
+                            <div>📷 صور الفحص التفصيلي</div>
+                        </div>
+                        <input type="file" id="studyPhotoInput" class="hidden" accept="image/*" multiple capture="environment" onchange="previewPhotos(this, 'studyPreview')">
+                        <div class="photo-preview" id="studyPreview"></div>
+                    </div>
+
+                    <button type="submit" class="btn btn-warning" style="width: 100%; margin-top: 10px;" id="btnSaveStudy">
+                        🔬 حفظ الدراسة والسعر
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit/Exit Modal -->
+    <div class="modal-overlay" id="editModal">
+        <div class="modal">
+            <div class="modal-header">
+                <div class="modal-title" id="editModalTitle">تعديل القطعة</div>
+                <button class="modal-close" onclick="closeModal('editModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="editForm" onsubmit="saveEdit(event)">
+                    <input type="hidden" id="editPieceId">
+
+                    <div class="form-group">
+                        <label class="form-label" id="lblEditClientName">اسم العميل</label>
+                        <input type="text" class="form-input" id="editClientName" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" id="lblEditClientPhone">رقم الهاتف</label>
+                        <input type="tel" class="form-input" id="editClientPhone" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" id="lblEditPieceType">نوع القطعة</label>
+                        <input type="text" class="form-input" id="editPieceType" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" id="lblEditAmount">المبلغ (دج)</label>
+                        <input type="number" class="form-input" id="editAmount" required min="0" step="100">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" id="lblEditStatus">الحالة</label>
+                        <select class="form-select" id="editStatus">
+                            <option value="received">📥 تم الاستلام</option>
+                            <option value="studying">🔬 قيد الدراسة</option>
+                            <option value="priced">💰 تم التقييم</option>
+                            <option value="working">🔧 قيد العمل</option>
+                            <option value="ready">✅ جاهزة للتسليم</option>
+                            <option value="delivered">📤 تم التسليم</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" id="lblEditNotes">ملاحظات</label>
+                        <textarea class="form-textarea" id="editNotes"></textarea>
+                    </div>
+
+                    <div class="form-group" id="exitPhotosGroup">
+                        <label class="form-label" id="lblExitPhotos">صور تسليم القطعة</label>
+                        <div class="photo-section" onclick="document.getElementById('exitPhotoInput').click()">
+                            <div>📷 صور القطعة بعد العمل</div>
+                        </div>
+                        <input type="file" id="exitPhotoInput" class="hidden" accept="image/*" multiple capture="environment" onchange="previewPhotos(this, 'exitPreview')">
+                        <div class="photo-preview" id="exitPreview"></div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 10px;" id="btnSaveEdit">
+                        💾 حفظ التعديلات
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Image Viewer -->
+    <div class="modal-overlay" id="imageModal" onclick="closeImageModal()">
+        <img id="fullImage" style="max-width: 95%; max-height: 95%; border-radius: 12px; object-fit: contain;">
+    </div>
+
+    <nav class="bottom-nav">
+        <button class="nav-item active" onclick="showPage('dashboard')">
+            <span class="icon">📋</span>
+            <span id="navDashboard">القطع</span>
+        </button>
+        <button class="nav-item" onclick="showPage('clients')">
+            <span class="icon">👥</span>
+            <span id="navClients">العملاء</span>
+        </button>
+        <button class="nav-item" onclick="showPage('stats')">
+            <span class="icon">📊</span>
+            <span id="navStats">إحصائيات</span>
+        </button>
+    </nav>
+
+    <datalist id="clientsList"></datalist>
+
+    <script>
+        // ==================== DATA & STATE ====================
+        let pieces = JSON.parse(localStorage.getItem('mech_pieces_v2') || '[]');
+        let currentFilter = 'all';
+        let currentLang = localStorage.getItem('mech_lang') || 'ar';
+
+        const translations = {
+            ar: {
+                appTitle: 'نظام إدارة القطع الميكانيكية',
+                appSubtitle: 'Gestion des Pièces Mécaniques',
+                lblReceived: 'تم الاستلام', lblStudying: 'قيد الدراسة',
+                lblWorking: 'قيد العمل', lblReady: 'جاهزة للتسليم',
+                btnEntry: 'استلام قطعة', btnStudy: 'دراسة / تقييم',
+                btnExport: 'حفظ النسخة', btnImport: 'استرجاع النسخة',
+                filterAll: 'الكل', filterReceived: 'تم الاستلام',
+                filterStudying: 'قيد الدراسة', filterPriced: 'تم التقييم',
+                filterWorking: 'قيد العمل', filterReady: 'جاهزة',
+                filterDelivered: 'تم التسليم',
+                emptyMsg: 'لا توجد قطع مسجلة',
+                titleTopClients: 'أكثر العملاء طلباً',
+                titleRevenue: 'الإيرادات حسب الحالة',
+                titleMonthly: 'القطع الشهرية',
+                titlePieces: 'أكثر القطع ربحاً',
+                navDashboard: 'القطع', navClients: 'العملاء', navStats: 'إحصائيات',
+                lblClientName: 'اسم العميل *', lblClientPhone: 'رقم الهاتف *',
+                lblPieceType: 'نوع القطعة / الوصف *', lblNotes: 'ملاحظات الاستلام',
+                lblEntryPhotos: 'صور استلام القطعة',
+                lblSelectPiece: 'اختر القطعة للدراسة *',
+                lblStudyReport: 'تقرير الدراسة الفنية *',
+                lblStudyPrice: 'المبلغ المقترح (دج) *',
+                lblStudyPhotos: 'صور أثناء الدراسة (اختياري)',
+                lblExitPhotos: 'صور تسليم القطعة',
+                btnSaveEntry: '📥 تسجيل الاستلام',
+                btnSaveStudy: '🔬 حفظ الدراسة والسعر',
+                btnSaveEdit: '💾 حفظ التعديلات',
+                statusReceived: '📥 تم الاستلام',
+                statusStudying: '🔬 قيد الدراسة',
+                statusPriced: '💰 تم التقييم',
+                statusWorking: '🔧 قيد العمل',
+                statusReady: '✅ جاهزة للتسليم',
+                statusDelivered: '📤 تم التسليم',
+                searchPlaceholder: '🔍 بحث باسم العميل أو نوع القطعة...',
+                noPriceYet: '⏳ لم يتم التقييم بعد',
+                stepReceived: 'استلام', stepStudying: 'دراسة', stepPriced: 'تقييم',
+                stepWorking: 'عمل', stepReady: 'جاهز', stepDelivered: 'تسليم',
+                msgSelectPiece: 'الرجاء اختيار قطعة من القائمة!',
+                msgPieceNotFound: 'القطعة غير موجودة!',
+                msgStudySaved: 'تم تقييم القطعة بنجاح!',
+                msgEntrySaved: 'تم استلام القطعة بنجاح!',
+                msgEditSaved: 'تم حفظ التعديلات!'
+            },
+            fr: {
+                appTitle: 'Gestion des Pièces Mécaniques',
+                appSubtitle: 'نظام إدارة القطع الميكانيكية',
+                lblReceived: 'Reçue', lblStudying: 'En Étude',
+                lblWorking: 'En Cours', lblReady: 'Prête',
+                btnEntry: 'Réception', btnStudy: 'Étude / Devis',
+                btnExport: 'Sauvegarder', btnImport: 'Restaurer',
+                filterAll: 'Tout', filterReceived: 'Reçue',
+                filterStudying: 'En Étude', filterPriced: 'Devisé',
+                filterWorking: 'En Cours', filterReady: 'Prête',
+                filterDelivered: 'Livrée',
+                emptyMsg: 'Aucune pièce enregistrée',
+                titleTopClients: 'Top Clients',
+                titleRevenue: 'Revenus par Statut',
+                titleMonthly: 'Pièces Mensuelles',
+                titlePieces: 'Pièces Plus Rentables',
+                navDashboard: 'Pièces', navClients: 'Clients', navStats: 'Stats',
+                lblClientName: 'Nom Client *', lblClientPhone: 'Téléphone *',
+                lblPieceType: 'Type Pièce / Description *', lblNotes: 'Notes Réception',
+                lblEntryPhotos: 'Photos Réception',
+                lblSelectPiece: 'Choisir Pièce *',
+                lblStudyReport: 'Rapport Technique *',
+                lblStudyPrice: 'Montant Proposé (DZD) *',
+                lblStudyPhotos: 'Photos Étude (optionnel)',
+                lblExitPhotos: 'Photos Livraison',
+                btnSaveEntry: '📥 Enregistrer Réception',
+                btnSaveStudy: '🔬 Sauver Étude & Prix',
+                btnSaveEdit: '💾 Enregistrer',
+                statusReceived: '📥 Reçue',
+                statusStudying: '🔬 En Étude',
+                statusPriced: '💰 Devisé',
+                statusWorking: '🔧 En Cours',
+                statusReady: '✅ Prête',
+                statusDelivered: '📤 Livrée',
+                searchPlaceholder: '🔍 Rechercher client ou pièce...',
+                noPriceYet: '⏳ Pas encore devisé',
+                stepReceived: 'Réception', stepStudying: 'Étude', stepPriced: 'Devis',
+                stepWorking: 'Travail', stepReady: 'Prête', stepDelivered: 'Livrée',
+                msgSelectPiece: 'Veuillez choisir une pièce dans la liste!',
+                msgPieceNotFound: 'Pièce non trouvée!',
+                msgStudySaved: 'Pièce devisée avec succès!',
+                msgEntrySaved: 'Pièce reçue avec succès!',
+                msgEditSaved: 'Modifications enregistrées!'
+            }
+        };
+
+        function init() {
+            setLang(currentLang);
+            renderPieces();
+            updateStats();
+            checkAlerts();
+            updateClientsDatalist();
+        }
+
+        function toggleLang() {
+            currentLang = currentLang === 'ar' ? 'fr' : 'ar';
+            localStorage.setItem('mech_lang', currentLang);
+            setLang(currentLang);
+        }
+
+        function setLang(lang) {
+            document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+            document.documentElement.lang = lang;
+            const t = translations[lang];
+            Object.keys(t).forEach(key => {
+                const el = document.getElementById(key);
+                if (el) {
+                    if (key === 'searchPlaceholder') el.placeholder = t[key];
+                    else el.textContent = t[key];
+                }
+            });
+            renderPieces();
+            updateStats();
+            updateStudySelect();
+        }
+
+        function showPage(page) {
+            document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
+            document.getElementById('page-' + page).classList.remove('hidden');
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            event.target.closest('.nav-item').classList.add('active');
+            if (page === 'clients') renderClients();
+            if (page === 'stats') renderStats();
+        }
+
+        // ==================== NOTIFICATION ====================
+        function showNotification(message, type) {
+            const existing = document.querySelector('.notification');
+            if (existing) existing.remove();
+
+            const notif = document.createElement('div');
+            notif.className = 'notification ' + type;
+            notif.textContent = message;
+            document.body.appendChild(notif);
+
+            setTimeout(() => {
+                notif.style.animation = 'slideUp 0.3s ease forwards';
+                setTimeout(() => notif.remove(), 300);
+            }, 2500);
+        }
+
+        // ==================== PIECES RENDERING ====================
+        function renderPieces() {
+            const list = document.getElementById('piecesList');
+            const search = document.getElementById('searchBox').value.toLowerCase();
+
+            let filtered = pieces.filter(p => {
+                const matchStatus = currentFilter === 'all' || p.status === currentFilter;
+                const matchSearch = !search || 
+                    p.clientName.toLowerCase().includes(search) || 
+                    p.pieceType.toLowerCase().includes(search) ||
+                    p.clientPhone.includes(search);
+                return matchStatus && matchSearch;
+            });
+
+            const statusOrder = { received: 0, studying: 1, priced: 2, working: 3, ready: 4, delivered: 5 };
+            filtered.sort((a, b) => {
+                if (statusOrder[a.status] !== statusOrder[b.status]) {
+                    return statusOrder[a.status] - statusOrder[b.status];
+                }
+                return new Date(b.entryDate) - new Date(a.entryDate);
+            });
+
+            if (filtered.length === 0) {
+                list.innerHTML = `<div class="empty-state"><div class="icon">📭</div><div>${translations[currentLang].emptyMsg}</div></div>`;
+                return;
+            }
+
+            list.innerHTML = filtered.map(piece => {
+                const t = translations[currentLang];
+                const statusLabels = {
+                    received: t.statusReceived, studying: t.statusStudying,
+                    priced: t.statusPriced, working: t.statusWorking,
+                    ready: t.statusReady, delivered: t.statusDelivered
+                };
+                const entryDate = new Date(piece.entryDate).toLocaleDateString(currentLang === 'ar' ? 'ar-DZ' : 'fr-FR');
+                const exitDate = piece.exitDate ? new Date(piece.exitDate).toLocaleDateString(currentLang === 'ar' ? 'ar-DZ' : 'fr-FR') : '';
+
+                const hasPrice = piece.amount > 0;
+                const priceDisplay = hasPrice 
+                    ? `<div class="piece-amount">${piece.amount.toLocaleString()} DZD</div>`
+                    : `<div class="piece-amount no-price">${t.noPriceYet}</div>`;
+
+                const steps = ['received', 'studying', 'priced', 'working', 'ready', 'delivered'];
+                const stepLabels = {
+                    received: t.stepReceived, studying: t.stepStudying, priced: t.stepPriced,
+                    working: t.stepWorking, ready: t.stepReady, delivered: t.stepDelivered
+                };
+                const currentIdx = steps.indexOf(piece.status);
+                const workflowHtml = `<div class="workflow-steps">` + 
+                    steps.map((s, i) => {
+                        let cls = '';
+                        if (i < currentIdx) cls = 'done';
+                        else if (i === currentIdx) cls = 'current';
+                        return `<span class="workflow-step ${cls}">${stepLabels[s]}</span>` +
+                            (i < steps.length - 1 ? `<span class="workflow-arrow">→</span>` : '');
+                    }).join('') + `</div>`;
+
+                return `
+                <div class="piece-card status-${piece.status}">
+                    <div class="piece-header">
+                        <div>
+                            <div class="piece-title">${escapeHtml(piece.pieceType)}</div>
+                            <div style="font-size: 0.85rem; color: var(--text-light);">${escapeHtml(piece.clientName)}</div>
+                        </div>
+                        <div class="piece-status">${statusLabels[piece.status]}</div>
+                    </div>
+                    <div class="piece-details">
+                        <div>📱 ${piece.clientPhone}</div>
+                        <div>📅 ${currentLang === 'ar' ? 'الاستلام:' : 'Réception:'} ${entryDate}</div>
+                        ${exitDate ? `<div>📤 ${currentLang === 'ar' ? 'التسليم:' : 'Livraison:'} ${exitDate}</div>` : ''}
+                        ${piece.notes ? `<div>📝 ${escapeHtml(piece.notes)}</div>` : ''}
+                    </div>
+                    ${priceDisplay}
+                    ${piece.studyReport ? `
+                        <div class="study-box">
+                            <div class="study-title">${currentLang === 'ar' ? '📋 تقرير الدراسة:' : '📋 Rapport:'}</div>
+                            <div class="study-content">${escapeHtml(piece.studyReport)}</div>
+                        </div>
+                    ` : ''}
+                    ${renderPhotos(piece)}
+                    ${workflowHtml}
+                    <div class="piece-actions">
+                        ${getActionButtons(piece)}
+                        <button class="btn-small" style="background: #eee; color: var(--text);" onclick="editPiece('${piece.id}')">✏️</button>
+                        <button class="btn-small" style="background: var(--danger); color: white;" onclick="deletePiece('${piece.id}')">🗑️</button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function renderPhotos(piece) {
+            let html = '<div class="piece-images">';
+            if (piece.entryPhotos && piece.entryPhotos.length > 0) {
+                piece.entryPhotos.forEach(photo => {
+                    html += `<img src="${photo}" class="piece-img" onclick="showImage('${photo}')" title="${currentLang === 'ar' ? 'صورة الاستلام' : 'Photo réception'}">`;
+                });
+            }
+            if (piece.studyPhotos && piece.studyPhotos.length > 0) {
+                piece.studyPhotos.forEach(photo => {
+                    html += `<img src="${photo}" class="piece-img" onclick="showImage('${photo}')" style="border-color: var(--warning);" title="${currentLang === 'ar' ? 'صورة الدراسة' : 'Photo étude'}">`;
+                });
+            }
+            if (piece.exitPhotos && piece.exitPhotos.length > 0) {
+                piece.exitPhotos.forEach(photo => {
+                    html += `<img src="${photo}" class="piece-img exit" onclick="showImage('${photo}')" title="${currentLang === 'ar' ? 'صورة التسليم' : 'Photo livraison'}">`;
+                });
+            }
+            html += '</div>';
+            return html;
+        }
+
+        function getActionButtons(piece) {
+            const t = currentLang;
+            const flow = {
+                received: { next: 'studying', label: t === 'ar' ? '🔬 بدء الدراسة' : '🔬 Commencer Étude', color: 'var(--warning)' },
+                studying: { next: 'priced', label: t === 'ar' ? '💰 إضافة السعر' : '💰 Ajouter Prix', color: '#7b1fa2' },
+                priced: { next: 'working', label: t === 'ar' ? '🔧 بدء العمل' : '🔧 Commencer Travail', color: 'var(--primary)' },
+                working: { next: 'ready', label: t === 'ar' ? '✅ جاهزة' : '✅ Prête', color: 'var(--success)' },
+                ready: { next: 'delivered', label: t === 'ar' ? '📤 تسليم' : '📤 Livrer', color: 'var(--accent)' }
+            };
+
+            if (piece.status === 'delivered') return '';
+
+            const action = flow[piece.status];
+            if (!action) return '';
+
+            let onclick = `updateStatus('${piece.id}', '${action.next}')`;
+            if (piece.status === 'studying') {
+                onclick = `openStudyModal('${piece.id}')`;
+            }
+
+            return `<button class="btn-small" style="background: ${action.color}; color: white; flex: 2;" onclick="${onclick}">${action.label}</button>`;
+        }
+
+        function updateStatus(id, newStatus) {
+            const piece = pieces.find(p => p.id === id);
+            if (!piece) return;
+            piece.status = newStatus;
+            if (newStatus === 'delivered') {
+                piece.exitDate = new Date().toISOString();
+            }
+            saveData();
+            renderPieces();
+            updateStats();
+            checkAlerts();
+            updateStudySelect();
+        }
+
+        function editPiece(id) {
+            const piece = pieces.find(p => p.id === id);
+            if (!piece) return;
+
+            document.getElementById('editPieceId').value = piece.id;
+            document.getElementById('editClientName').value = piece.clientName;
+            document.getElementById('editClientPhone').value = piece.clientPhone;
+            document.getElementById('editPieceType').value = piece.pieceType;
+            document.getElementById('editAmount').value = piece.amount;
+            document.getElementById('editStatus').value = piece.status;
+            document.getElementById('editNotes').value = piece.notes || '';
+
+            document.getElementById('exitPreview').innerHTML = '';
+            if (piece.exitPhotos) {
+                document.getElementById('exitPreview').innerHTML = piece.exitPhotos.map(p => 
+                    `<img src="${p}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;">`
+                ).join('');
+            }
+
+            const t = translations[currentLang];
+            document.getElementById('editModalTitle').textContent = 
+                piece.status === 'delivered' ? (t.statusDelivered + ' - ' + (currentLang === 'ar' ? 'تعديل' : 'Modifier'))
+                : (currentLang === 'ar' ? 'تعديل القطعة' : 'Modifier Pièce');
+
+            openModal('editModal');
+        }
+
+        function deletePiece(id) {
+            const msg = currentLang === 'ar' ? 'هل أنت متأكد من حذف هذه القطعة؟' : 'Confirmer la suppression?';
+            if (confirm(msg)) {
+                pieces = pieces.filter(p => p.id !== id);
+                saveData();
+                renderPieces();
+                updateStats();
+                updateClientsDatalist();
+                updateStudySelect();
+            }
+        }
+
+        // ==================== MODALS ====================
+        function openModal(modalId) {
+            document.getElementById(modalId).classList.add('active');
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.remove('active');
+        }
+
+        function openEntryModal() {
+            document.getElementById('entryForm').reset();
+            document.getElementById('entryPreview').innerHTML = '';
+            openModal('entryModal');
+        }
+
+        function openStudyModal(pieceId = null) {
+            updateStudySelect();
+            document.getElementById('studyForm').reset();
+            document.getElementById('studyPreview').innerHTML = '';
+            document.getElementById('studyPieceInfo').classList.add('hidden');
+
+            if (pieceId) {
+                document.getElementById('studyPieceSelect').value = pieceId;
+                loadPieceForStudy();
+            }
+
+            openModal('studyModal');
+        }
+
+        function updateStudySelect() {
+            const select = document.getElementById('studyPieceSelect');
+            const studyPieces = pieces.filter(p => p.status === 'received' || p.status === 'studying');
+
+            const defaultText = currentLang === 'ar' ? 'اختر قطعة' : 'Choisir pièce';
+            select.innerHTML = `<option value="">-- ${defaultText} --</option>` +
+                studyPieces.map(p => `<option value="${p.id}">${escapeHtml(p.pieceType)} - ${escapeHtml(p.clientName)}</option>`).join('');
+        }
+
+        function loadPieceForStudy() {
+            const id = document.getElementById('studyPieceSelect').value;
+            if (!id) {
+                document.getElementById('studyPieceInfo').classList.add('hidden');
+                return;
+            }
+
+            const piece = pieces.find(p => p.id === id);
+            if (!piece) return;
+
+            document.getElementById('studyInfoName').textContent = piece.pieceType;
+            document.getElementById('studyInfoClient').textContent = piece.clientName + ' | ' + piece.clientPhone;
+            document.getElementById('studyPieceInfo').classList.remove('hidden');
+
+            if (piece.studyReport) {
+                document.getElementById('studyReport').value = piece.studyReport;
+            } else {
+                document.getElementById('studyReport').value = '';
+            }
+
+            if (piece.amount > 0) {
+                document.getElementById('studyPrice').value = piece.amount;
+            } else {
+                document.getElementById('studyPrice').value = '';
+            }
+        }
+
+        // ==================== PHOTOS ====================
+        function previewPhotos(input, previewId) {
+            const preview = document.getElementById(previewId);
+            preview.innerHTML = '';
+            const files = Array.from(input.files);
+
+            files.forEach(file => {
+                const reader = new FileReader();
+                reader.onload = e => {
+                    const img = document.createElement('img');
+                    img.src = e.target.result;
+                    img.style.cssText = 'width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;';
+                    preview.appendChild(img);
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function showImage(src) {
+            document.getElementById('fullImage').src = src;
+            document.getElementById('imageModal').classList.add('active');
+        }
+
+        function closeImageModal() {
+            document.getElementById('imageModal').classList.remove('active');
+        }
+
+        // ==================== SAVE FORMS ====================
+        async function saveEntry(e) {
+            e.preventDefault();
+
+            const entryPhotos = await getPhotosFromPreview('entryPreview');
+
+            const piece = {
+                id: 'p_' + Date.now(),
+                clientName: document.getElementById('entryClientName').value.trim(),
+                clientPhone: document.getElementById('entryClientPhone').value.trim(),
+                pieceType: document.getElementById('entryPieceType').value.trim(),
+                amount: 0,
+                status: 'received',
+                notes: document.getElementById('entryNotes').value.trim(),
+                entryDate: new Date().toISOString(),
+                exitDate: null,
+                studyDate: null,
+                studyReport: '',
+                entryPhotos: entryPhotos,
+                studyPhotos: [],
+                exitPhotos: []
+            };
+
+            pieces.push(piece);
+            saveData();
+            closeModal('entryModal');
+            renderPieces();
+            updateStats();
+            updateClientsDatalist();
+            updateStudySelect();
+
+            showNotification(translations[currentLang].msgEntrySaved, 'success');
+        }
+
+        async function saveStudy(e) {
+            e.preventDefault();
+
+            const select = document.getElementById('studyPieceSelect');
+            const id = select.value;
+
+            if (!id) {
+                showNotification(translations[currentLang].msgSelectPiece, 'error');
+                return;
+            }
+
+            const piece = pieces.find(p => p.id === id);
+            if (!piece) {
+                showNotification(translations[currentLang].msgPieceNotFound, 'error');
+                return;
+            }
+
+            const studyPhotos = await getPhotosFromPreview('studyPreview');
+
+            // Update piece data
+            piece.status = 'priced';
+            piece.studyDate = new Date().toISOString();
+            piece.studyReport = document.getElementById('studyReport').value.trim();
+            piece.amount = parseFloat(document.getElementById('studyPrice').value) || 0;
+
+            if (studyPhotos.length > 0) {
+                piece.studyPhotos = studyPhotos;
+            }
+
+            saveData();
+            closeModal('studyModal');
+            renderPieces();
+            updateStats();
+            checkAlerts();
+            updateStudySelect();
+
+            const msg = currentLang === 'ar' 
+                ? `✅ تم تقييم "${piece.pieceType}" بـ ${piece.amount.toLocaleString()} DZD`
+                : `✅ "${piece.pieceType}" devisée à ${piece.amount.toLocaleString()} DZD`;
+
+            showNotification(msg, 'success');
+        }
+
+        async function saveEdit(e) {
+            e.preventDefault();
+
+            const id = document.getElementById('editPieceId').value;
+            const piece = pieces.find(p => p.id === id);
+            if (!piece) return;
+
+            const exitPhotos = await getPhotosFromPreview('exitPreview');
+            const newStatus = document.getElementById('editStatus').value;
+
+            piece.clientName = document.getElementById('editClientName').value.trim();
+            piece.clientPhone = document.getElementById('editClientPhone').value.trim();
+            piece.pieceType = document.getElementById('editPieceType').value.trim();
+            piece.amount = parseFloat(document.getElementById('editAmount').value) || 0;
+            piece.notes = document.getElementById('editNotes').value.trim();
+
+            if (newStatus === 'delivered' && piece.status !== 'delivered') {
+                piece.exitDate = new Date().toISOString();
+            }
+            piece.status = newStatus;
+
+            if (exitPhotos.length > 0) piece.exitPhotos = exitPhotos;
+
+            saveData();
+            closeModal('editModal');
+            renderPieces();
+            updateStats();
+            checkAlerts();
+            updateClientsDatalist();
+            updateStudySelect();
+
+            showNotification(translations[currentLang].msgEditSaved, 'success');
+        }
+
+        async function getPhotosFromPreview(previewId) {
+            const preview = document.getElementById(previewId);
+            const images = preview.querySelectorAll('img');
+            return Array.from(images).map(img => img.src);
+        }
+
+        function saveData() {
+            localStorage.setItem('mech_pieces_v2', JSON.stringify(pieces));
+        }
+
+        // ==================== STATS ====================
+        function updateStats() {
+            const counts = {
+                received: pieces.filter(p => p.status === 'received').length,
+                studying: pieces.filter(p => p.status === 'studying').length,
+                working: pieces.filter(p => p.status === 'working').length,
+                ready: pieces.filter(p => p.status === 'ready').length
+            };
+            document.getElementById('statReceived').textContent = counts.received;
+            document.getElementById('statStudying').textContent = counts.studying;
+            document.getElementById('statWorking').textContent = counts.working;
+            document.getElementById('statReady').textContent = counts.ready;
+        }
+
+        function renderStats() {
+            const revenueByStatus = {};
+            pieces.forEach(p => {
+                if (p.amount > 0) {
+                    revenueByStatus[p.status] = (revenueByStatus[p.status] || 0) + p.amount;
+                }
+            });
+            const statusColors = { 
+                received: '#0277bd', studying: '#f9a825', priced: '#7b1fa2',
+                working: '#3949ab', ready: '#2e7d32', delivered: '#7f8c8d' 
+            };
+            const t = translations[currentLang];
+            const statusLabels = { 
+                received: t.statusReceived, studying: t.statusStudying, priced: t.statusPriced,
+                working: t.statusWorking, ready: t.statusReady, delivered: t.statusDelivered 
+            };
+            renderBarChart('revenueChart', revenueByStatus, statusColors, statusLabels, true);
+
+            const monthly = {};
+            pieces.forEach(p => {
+                const month = new Date(p.entryDate).toLocaleDateString(currentLang === 'ar' ? 'ar-DZ' : 'fr-FR', { month: 'short', year: '2-digit' });
+                monthly[month] = (monthly[month] || 0) + 1;
+            });
+            renderBarChart('monthlyChart', monthly, null, null, false);
+
+            const pieceProfits = {};
+            pieces.filter(p => p.amount > 0).forEach(p => {
+                pieceProfits[p.pieceType] = (pieceProfits[p.pieceType] || 0) + p.amount;
+            });
+            const topPieces = Object.entries(pieceProfits)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 5)
+                .reduce((acc, [k, v]) => { acc[k] = v; return acc; }, {});
+            renderBarChart('topPiecesChart', topPieces, null, null, true);
+        }
+
+        function renderBarChart(containerId, data, colors, labels, isMoney) {
+            const container = document.getElementById(containerId);
+            const values = Object.values(data);
+            const max = values.length > 0 ? Math.max(...values, 1) : 1;
+            const palette = ['#1a237e', '#3949ab', '#ff6f00', '#2e7d32', '#c62828', '#7b1fa2', '#0277bd'];
+
+            container.innerHTML = Object.entries(data).map(([key, value], i) => {
+                const color = colors ? colors[key] : palette[i % palette.length];
+                const label = labels ? labels[key] : key;
+                const pct = (value / max * 100).toFixed(1);
+                const display = isMoney ? value.toLocaleString() + ' DZD' : value;
+                return `
+                    <div class="bar-item">
+                        <div class="bar-label" title="${label}">${label}</div>
+                        <div class="bar-track">
+                            <div class="bar-fill" style="width: ${pct}%; background: ${color};">${display}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderClients() {
+            const clients = {};
+            pieces.forEach(p => {
+                if (!clients[p.clientName]) {
+                    clients[p.clientName] = { phone: p.clientPhone, count: 0, total: 0 };
+                }
+                clients[p.clientName].count++;
+                clients[p.clientName].total += p.amount;
+            });
+
+            const topClients = Object.entries(clients)
+                .sort((a, b) => b[1].count - a[1].count)
+                .slice(0, 5)
+                .reduce((acc, [k, v]) => { acc[k] = v.count; return acc; }, {});
+            renderBarChart('topClientsChart', topClients, null, null, false);
+
+            const list = document.getElementById('clientsList');
+            const sorted = Object.entries(clients).sort((a, b) => b[1].count - a[1].count);
+
+            list.innerHTML = sorted.map(([name, data]) => `
+                <div class="client-card">
+                    <div class="client-info">
+                        <h3>${escapeHtml(name)}</h3>
+                        <p>📱 ${data.phone}</p>
+                    </div>
+                    <div style="display: flex; gap: 20px;">
+                        <div class="client-stats">
+                            <div class="number">${data.count}</div>
+                            <div class="label">${currentLang === 'ar' ? 'قطع' : 'Pièces'}</div>
+                        </div>
+                        <div class="client-stats">
+                            <div class="number" style="color: var(--accent);">${data.total.toLocaleString()}</div>
+                            <div class="label">DZD</div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateClientsDatalist() {
+            const clients = [...new Set(pieces.map(p => p.clientName))];
+            document.getElementById('clientsList').innerHTML = 
+                clients.map(c => `<option value="${escapeHtml(c)}">`).join('');
+        }
+
+        function checkAlerts() {
+            const container = document.getElementById('alertsContainer');
+            const now = new Date();
+            const alerts = [];
+
+            pieces.filter(p => p.status === 'ready').forEach(p => {
+                const readyDate = new Date(p.studyDate || p.entryDate);
+                const days = Math.floor((now - readyDate) / (1000 * 60 * 60 * 24));
+                if (days >= 3) {
+                    alerts.push({
+                        msg: currentLang === 'ar' 
+                            ? `⚠️ القطعة "${p.pieceType}" جاهزة منذ ${days} يوم ولم يتم تسليمها!`
+                            : `⚠️ Pièce "${p.pieceType}" prête depuis ${days} jours!`,
+                        piece: p
+                    });
+                }
+            });
+
+            if (alerts.length > 0) {
+                container.innerHTML = alerts.map(a => `
+                    <div class="alert-banner" onclick="searchForPiece('${a.piece.pieceType}')">
+                        ${a.msg}
+                    </div>
+                `).join('');
+            } else {
+                container.innerHTML = '';
+            }
+        }
+
+        function searchForPiece(term) {
+            document.getElementById('searchBox').value = term;
+            searchPieces();
+        }
+
+        function filterStatus(status) {
+            currentFilter = status;
+            document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+            event.target.classList.add('active');
+            renderPieces();
+        }
+
+        function searchPieces() {
+            renderPieces();
+        }
+
+        function exportData() {
+            const data = {
+                pieces: pieces,
+                exportDate: new Date().toISOString(),
+                version: '2.0'
+            };
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `mech_backup_${new Date().toISOString().slice(0,10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showNotification(currentLang === 'ar' ? '✅ تم حفظ النسخة!' : '✅ Sauvegarde effectuée!', 'success');
+        }
+
+        function importData(input) {
+            const file = input.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = e => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (data.pieces && Array.isArray(data.pieces)) {
+                        const msg = currentLang === 'ar' 
+                            ? `استرجاع ${data.pieces.length} قطعة؟ سيتم دمجها مع البيانات الحالية.`
+                            : `Restaurer ${data.pieces.length} pièces? Fusion avec données actuelles.`;
+                        if (confirm(msg)) {
+                            const existingIds = new Set(pieces.map(p => p.id));
+                            data.pieces.forEach(p => {
+                                if (!existingIds.has(p.id)) pieces.push(p);
+                            });
+                            saveData();
+                            renderPieces();
+                            updateStats();
+                            updateClientsDatalist();
+                            updateStudySelect();
+                            showNotification(currentLang === 'ar' ? '✅ تم الاسترجاع!' : '✅ Restauration réussie!', 'success');
+                        }
+                    }
+                } catch (err) {
+                    showNotification(currentLang === 'ar' ? '❌ ملف غير صالح!' : '❌ Fichier invalide!', 'error');
+                }
+            };
+            reader.readAsText(file);
+            input.value = '';
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+
+        ['entryModal', 'studyModal', 'editModal'].forEach(id => {
+            document.getElementById(id).addEventListener('click', e => {
+                if (e.target === document.getElementById(id)) closeModal(id);
+            });
+        });
+    </script>
+</body>
+</html>
